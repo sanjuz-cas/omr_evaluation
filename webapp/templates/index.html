@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AutoGrade OMR Scanner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: white;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            background: var(--primary-gradient);
+            padding: 20px;
+            text-align: center;
+            border-radius: 0 0 30px 30px;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-weight: 700;
+            margin: 0;
+            font-size: 1.8rem;
+        }
+
+        .camera-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        #video, #canvas {
+            width: 100%;
+            border-radius: 20px;
+        }
+
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 3px dashed rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            pointer-events: none;
+            margin: 20px;
+        }
+
+        .capture-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: white;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .capture-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .capture-btn:active {
+            transform: scale(0.95);
+        }
+
+        .capture-btn i {
+            font-size: 24px;
+            color: #667eea;
+        }
+
+        .action-btn {
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-weight: 600;
+            border: none;
+            transition: all 0.3s;
+        }
+
+        .btn-gradient {
+            background: var(--primary-gradient);
+            color: white;
+        }
+
+        .btn-gradient:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            color: white;
+        }
+
+        .btn-outline-light {
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            background: transparent;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 50px;
+        }
+
+        .btn-outline-light:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-zone:hover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .upload-zone i {
+            font-size: 48px;
+            color: #667eea;
+        }
+
+        .result-card {
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .score-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: var(--primary-gradient);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            box-shadow: 0 10px 40px rgba(102, 126, 234, 0.4);
+        }
+
+        .score-circle .score {
+            font-size: 3rem;
+            font-weight: 700;
+        }
+
+        .score-circle .label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .answer-row {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .answer-row.correct {
+            background: rgba(16, 185, 129, 0.2);
+            border-left: 4px solid var(--success-color);
+        }
+
+        .answer-row.incorrect {
+            background: rgba(239, 68, 68, 0.2);
+            border-left: 4px solid var(--danger-color);
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            padding: 10px 25px;
+            border-radius: 25px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: var(--primary-gradient);
+            border-color: transparent;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .preview-image {
+            max-width: 100%;
+            border-radius: 15px;
+            margin-top: 15px;
+        }
+
+        .switch-camera-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        @media (max-width: 576px) {
+            .header h1 {
+                font-size: 1.4rem;
+            }
+            .score-circle {
+                width: 120px;
+                height: 120px;
+            }
+            .score-circle .score {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="text-center">
+            <div class="spinner mb-3"></div>
+            <p>Processing OMR Sheet...</p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <h1><i class="bi bi-camera me-2"></i>AutoGrade OMR</h1>
+        <small>Scan & Grade Instantly</small>
+    </div>
+
+    <div class="container pb-5">
+        <!-- Tab Buttons -->
+        <div class="tab-buttons">
+            <button class="tab-btn active" onclick="switchTab('camera')">
+                <i class="bi bi-camera-fill me-2"></i>Camera
+            </button>
+            <button class="tab-btn" onclick="switchTab('upload')">
+                <i class="bi bi-upload me-2"></i>Upload
+            </button>
+        </div>
+
+        <!-- Camera Tab -->
+        <div id="cameraTab" class="glass-card p-4 mb-4">
+            <div id="cameraError" class="hidden mb-3"></div>
+            <div class="camera-container mb-4">
+                <video id="video" autoplay playsinline></video>
+                <div class="camera-overlay"></div>
+                <button id="switchCameraBtn" class="switch-camera-btn" onclick="switchCamera()">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </div>
+            <canvas id="canvas" class="hidden"></canvas>
+            
+            <div class="text-center">
+                <p class="mb-3 opacity-75">Align OMR sheet within the frame</p>
+                <button class="capture-btn" onclick="captureImage()">
+                    <i class="bi bi-camera-fill"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Upload Tab -->
+        <div id="uploadTab" class="glass-card p-4 mb-4 hidden">
+            <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+                <i class="bi bi-cloud-upload mb-3"></i>
+                <h5>Tap to Upload</h5>
+                <p class="opacity-75 mb-0">or drag and drop an image</p>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+            
+            <!-- Direct Camera Capture Button for Mobile -->
+            <div class="text-center mt-3">
+                <button class="action-btn btn-outline-light" onclick="document.getElementById('cameraFileInput').click()">
+                    <i class="bi bi-camera me-2"></i>Take Photo with Camera
+                </button>
+            </div>
+            <input type="file" id="cameraFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event)">
+            
+            <img id="previewImage" class="preview-image hidden">
+            <div id="uploadActions" class="text-center mt-3 hidden">
+                <button class="action-btn btn-gradient" onclick="processUploadedImage()">
+                    <i class="bi bi-check-circle me-2"></i>Process Image
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden">
+            <div class="glass-card p-4 result-card">
+                <h4 class="text-center mb-4">
+                    <i class="bi bi-clipboard-check me-2"></i>Results
+                </h4>
+                
+                <!-- Roll Number -->
+                <div class="text-center mb-4">
+                    <small class="opacity-75">Student Roll Number</small>
+                    <h2 id="rollNumber" class="mb-0">---</h2>
+                </div>
+
+                <!-- Score Circle -->
+                <div class="score-circle mb-4">
+                    <span id="scoreValue" class="score">0</span>
+                    <span class="label">out of 10</span>
+                </div>
+
+                <!-- Detailed Results -->
+                <div id="detailedResults" class="mt-4"></div>
+
+                <!-- Processed Image -->
+                <div class="mt-4">
+                    <h5 class="mb-3"><i class="bi bi-image me-2"></i>Processed Sheet</h5>
+                    <img id="processedImage" class="preview-image">
+                </div>
+
+                <!-- Actions -->
+                <div class="text-center mt-4">
+                    <button class="action-btn btn-gradient" onclick="resetScanner()">
+                        <i class="bi bi-arrow-repeat me-2"></i>Scan Another
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let currentStream = null;
+        let facingMode = 'environment'; // Start with back camera
+        let uploadedFile = null;
+
+        // Initialize camera on page load
+        window.addEventListener('load', initCamera);
+
+        async function initCamera() {
+            try {
+                if (currentStream) {
+                    currentStream.getTracks().forEach(track => track.stop());
+                }
+
+                const constraints = {
+                    video: {
+                        facingMode: facingMode,
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    }
+                };
+
+                currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = currentStream;
+                document.getElementById('cameraError').classList.add('hidden');
+            } catch (err) {
+                console.error('Camera error:', err);
+                // If back camera fails, try front camera
+                if (facingMode === 'environment') {
+                    facingMode = 'user';
+                    try {
+                        const constraints = { video: { facingMode: 'user' } };
+                        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                        video.srcObject = currentStream;
+                        document.getElementById('cameraError').classList.add('hidden');
+                        return;
+                    } catch (e) {
+                        // Fall through to error display
+                    }
+                }
+                // Show error message with alternative
+                document.getElementById('cameraError').classList.remove('hidden');
+                document.getElementById('cameraError').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <strong>Camera not available</strong><br>
+                        <small>On mobile devices, camera requires HTTPS. Use the <strong>Upload</strong> tab instead, 
+                        or click the button below to take a photo:</small>
+                        <div class="mt-2">
+                            <button class="btn btn-light btn-sm" onclick="document.getElementById('cameraFileInput2').click()">
+                                <i class="bi bi-camera me-1"></i>Take Photo
+                            </button>
+                            <input type="file" id="cameraFileInput2" accept="image/*" capture="environment" class="hidden" onchange="handleCameraCapture(event)">
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function switchCamera() {
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            initCamera();
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.tab-btn').classList.add('active');
+
+            if (tab === 'camera') {
+                document.getElementById('cameraTab').classList.remove('hidden');
+                document.getElementById('uploadTab').classList.add('hidden');
+            } else {
+                document.getElementById('cameraTab').classList.add('hidden');
+                document.getElementById('uploadTab').classList.remove('hidden');
+            }
+        }
+
+        function captureImage() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            const imageData = canvas.toDataURL('image/jpeg', 0.95);
+            processImage(imageData);
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                uploadedFile = file;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImage').src = e.target.result;
+                    document.getElementById('previewImage').classList.remove('hidden');
+                    document.getElementById('uploadActions').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleCameraCapture(event) {
+            const file = event.target.files[0];
+            if (file) {
+                uploadedFile = file;
+                // Switch to upload tab and show preview
+                switchTab('upload');
+                document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-btn')[1].classList.add('active');
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImage').src = e.target.result;
+                    document.getElementById('previewImage').classList.remove('hidden');
+                    document.getElementById('uploadActions').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function processUploadedImage() {
+            if (!uploadedFile) return;
+            
+            const formData = new FormData();
+            formData.append('image', uploadedFile);
+            
+            showLoading();
+            
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                } else {
+                    displayResults(data);
+                }
+            })
+            .catch(err => {
+                hideLoading();
+                alert('Error processing image: ' + err);
+            });
+        }
+
+        function processImage(imageData) {
+            showLoading();
+            
+            fetch('/upload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                } else {
+                    displayResults(data);
+                }
+            })
+            .catch(err => {
+                hideLoading();
+                alert('Error processing image: ' + err);
+            });
+        }
+
+        function displayResults(data) {
+            document.getElementById('rollNumber').textContent = data.roll_number || 'N/A';
+            document.getElementById('scoreValue').textContent = data.score;
+            
+            // Build detailed results
+            let html = '';
+            data.results.forEach(r => {
+                const statusClass = r.is_correct ? 'correct' : 'incorrect';
+                const icon = r.is_correct ? 'check-circle-fill' : 'x-circle-fill';
+                const iconColor = r.is_correct ? 'text-success' : 'text-danger';
+                
+                html += `
+                    <div class="answer-row ${statusClass}">
+                        <span class="me-3"><strong>Q${r.question}</strong></span>
+                        <span class="me-auto">Your: <strong>${r.student_answer}</strong></span>
+                        <span class="me-3">Key: <strong>${r.correct_answer}</strong></span>
+                        <i class="bi bi-${icon} ${iconColor}"></i>
+                    </div>
+                `;
+            });
+            document.getElementById('detailedResults').innerHTML = html;
+            
+            // Show processed image
+            document.getElementById('processedImage').src = 'data:image/jpeg;base64,' + data.processed_image;
+            
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('hidden');
+            document.getElementById('cameraTab').classList.add('hidden');
+            document.getElementById('uploadTab').classList.add('hidden');
+            
+            // Scroll to results
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function resetScanner() {
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('cameraTab').classList.remove('hidden');
+            document.getElementById('previewImage').classList.add('hidden');
+            document.getElementById('uploadActions').classList.add('hidden');
+            document.getElementById('fileInput').value = '';
+            uploadedFile = null;
+            
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        // Drag and drop support
+        const uploadZone = document.querySelector('.upload-zone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = '#667eea';
+            uploadZone.style.background = 'rgba(102, 126, 234, 0.2)';
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.style.borderColor = 'rgba(255, 255, 255, 0.3)';
+            uploadZone.style.background = 'transparent';
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = 'rgba(255, 255, 255, 0.3)';
+            uploadZone.style.background = 'transparent';
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                document.getElementById('fileInput').files = files;
+                handleFileSelect({ target: { files: files } });
+            }
+        });
+    </script>
+</body>
+</html>
