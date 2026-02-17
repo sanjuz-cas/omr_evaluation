@@ -61,7 +61,7 @@ def get_contours_adaptive(roi_gray):
     bubbles = []
 
     for c in cnts:
-        (x, y, w, h) = cv2.boundingRect(c)
+        (_, _, w, h) = cv2.boundingRect(c)
         ar = w / float(h)
         area = cv2.contourArea(c)
         perimeter = cv2.arcLength(c, True)
@@ -306,7 +306,7 @@ def upload():
                     image_bytes = base64.b64decode(image_data)
                     image_array = np.frombuffer(image_bytes, np.uint8)
                     image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-            except:
+            except Exception:
                 pass
 
         if image is None:
